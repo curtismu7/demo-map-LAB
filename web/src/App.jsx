@@ -6,15 +6,17 @@ import ShelfLink from "./components/ShelfLink.jsx";
 import VerifyMark from "./components/VerifyMark.jsx";
 import TopMenu from "./top-menu/TopMenu";
 import HelpDialog from "./help-dialog/HelpDialog.jsx";
+import ModeModal from "./mode-modal/ModeModal.jsx";
 import { HELP_SECTIONS } from "./helpContent";
 import Row from "./components/Row.jsx";
 import TalkTrackSection from "./components/TalkTrackSection.jsx";
 import { isRowOpen } from "./lib/rowOpen.js";
 
-export const BANNER = {
-  mock: "Mock: a made-up sample shelf (invented apps on .example hosts). Nothing is read from your demo shelf and nothing is fetched from the network. The AI-DEMO2 page links point at a placeholder address.",
-  real: "Real: the apps on your local demo shelf, read live and read-only from this machine. With LINK_BASE_URL set, the rows also carry the page links; without it, apps only. Running and not-running come from the shelf itself.",
-  unknown: "Mode unknown: the server did not answer. Nothing is shown until it does.",
+// The Real-or-mock modal's lines (it replaced the simulation banner). Until /api/info answers it says MOCK with the Mock line; if it never does, MOCK with the unknown line.
+export const MODE_LINES = {
+  mock: "A made-up sample shelf: invented apps on .example hosts. Nothing is read from your demo shelf or fetched from the network, and the AI-DEMO2 page links point at a placeholder address.",
+  real: "Your local demo shelf, read live and read-only from this machine; running and not-running come from the shelf itself. With LINK_BASE_URL set the rows also carry the page links; without it, apps only.",
+  unknown: "The server did not answer, so the mode is not known and nothing is shown until it does.",
 };
 
 export default function App() {
@@ -54,7 +56,7 @@ export default function App() {
   }
 
   const realHint = info && !info.realAvailable ? info.realReason || "Real is not configured. Mock keeps working." : "";
-  const banner = info === undefined ? "Loading..." : info === null ? BANNER.unknown : real ? BANNER.real : BANNER.mock;
+  const modeLines = { mock: info === null ? MODE_LINES.unknown : MODE_LINES.mock, real: MODE_LINES.real };
   const filtering = query.trim() !== "";
   const rows = React.useMemo(() => (map?.rows ? filterRows(map.rows, query) : []), [map, query]);
   const setAll = (isClosed) => setClosed(Object.fromEntries((map?.rows || []).map((r) => [r.id, isClosed])));
@@ -80,7 +82,6 @@ export default function App() {
         </span>
       </header>
       <main className="page" id="main" tabIndex={-1}>
-        <div className="banner" role="note" data-testid="banner" data-state={real ? "live" : undefined}>{banner}</div>
         <h1 className="page-title">Demo Map</h1>
         <p className="lede">The demo family on one page: for the Personal Agent demo, the Digital Worker agent and each Ping product, the standalone apps that belong there and the AI-DEMO2 pages to open next to them.</p>
         {realHint && <p className="muted" id="real-hint" data-testid="real-hint">{realHint}</p>}
@@ -112,6 +113,7 @@ export default function App() {
             </div>
           )}
       </main>
+      <ModeModal mode={real ? "real" : "mock"} lines={modeLines} storageKey="dm-mode" />
     </div>
   );
 }

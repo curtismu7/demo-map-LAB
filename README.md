@@ -44,7 +44,7 @@ An app can appear in several rows. Apps that match no row go under a final **Mor
 
 ## The page
 
-Banner first (what is simulated), then the h1. A text filter narrows apps by name or description (and page links by label); each row shows its app count ("2 of 5 apps" while filtering) and collapses (open by default); Expand all / Collapse all sit next to the filter. Light and dark themes, usable at 375 px.
+The page opens on a MOCK or REAL modal (what is simulated, or what is read live; once per mode per browser session), then the h1 leads the page. A text filter narrows apps by name or description (and page links by label); each row shows its app count ("2 of 5 apps" while filtering) and collapses (open by default); Expand all / Collapse all sit next to the filter. Light and dark themes, usable at 375 px.
 
 ## Run
 

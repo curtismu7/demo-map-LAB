@@ -12,11 +12,10 @@ import Row from "./components/Row.jsx";
 import TalkTrackSection from "./components/TalkTrackSection.jsx";
 import { isRowOpen } from "./lib/rowOpen.js";
 
-// The Real-or-mock modal's lines (it replaced the simulation banner). Until /api/info answers it says MOCK with the Mock line; if it never does, MOCK with the unknown line.
+// The Real-or-mock modal's lines (it replaced the simulation banner). Until /api/info answers (or if it fails) the modal is not shown (mode null).
 export const MODE_LINES = {
   mock: "A made-up sample shelf: invented apps on .example hosts. Nothing is read from your demo shelf or fetched from the network, and the AI-DEMO2 page links point at a placeholder address.",
   real: "Your local demo shelf, read live and read-only from this machine; running and not-running come from the shelf itself. With LINK_BASE_URL set the rows also carry the page links; without it, apps only.",
-  unknown: "The server did not answer, so the mode is not known and nothing is shown until it does.",
 };
 
 export default function App() {
@@ -56,7 +55,7 @@ export default function App() {
   }
 
   const realHint = info && !info.realAvailable ? info.realReason || "Real is not configured. Mock keeps working." : "";
-  const modeLines = { mock: info === null ? MODE_LINES.unknown : MODE_LINES.mock, real: MODE_LINES.real };
+  const modeLines = { mock: MODE_LINES.mock, real: MODE_LINES.real };
   const filtering = query.trim() !== "";
   const rows = React.useMemo(() => (map?.rows ? filterRows(map.rows, query) : []), [map, query]);
   const setAll = (isClosed) => setClosed(Object.fromEntries((map?.rows || []).map((r) => [r.id, isClosed])));
@@ -113,7 +112,7 @@ export default function App() {
             </div>
           )}
       </main>
-      <ModeModal mode={real ? "real" : "mock"} lines={modeLines} storageKey="dm-mode" />
+      <ModeModal mode={info ? (real ? "real" : "mock") : null} lines={modeLines} storageKey="dm-mode" />
     </div>
   );
 }

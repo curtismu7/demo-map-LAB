@@ -180,7 +180,7 @@ describe("Real-or-mock modal", () => {
     expect(MODE_LINES.real).toMatch(/read live and read-only/);
   });
 
-  it("a Real lab: the modal says MOCK until /api/info answers, then REAL (no flash of a wrong claim)", async () => {
+  it("a Real lab: no modal until /api/info answers, then REAL (no flash of a wrong claim)", async () => {
     const origin = await fakeShelf({ schema: "demo-shelf/1", generatedAt: "2026-11-10T09:00:00Z", demos: [demo("fx-personal-agent-demo-x")] });
     lab = await startLab({ env: { AI_DEMO2_URL: REAL_BASE, SHELF_URL: origin, MODE: "real" } });
     const wired = globalThis.fetch;
@@ -188,21 +188,21 @@ describe("Real-or-mock modal", () => {
     globalThis.fetch = (u, o) => (String(u).endsWith("/api/info") ? held.then(() => wired(u, o)) : wired(u, o));
     try {
       render(<App />);
-      expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
+      await new Promise((r) => setTimeout(r, 300));
+      expect(screen.queryByTestId("mode-modal")).toBeNull();
       release();
       await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
       expect(screen.getByTestId("mode-modal").textContent).toContain(MODE_LINES.real);
     } finally { globalThis.fetch = wired; }
   });
 
-  it("when the server does not answer, the modal says MOCK with the not-known line", async () => {
+  it("when the server does not answer there is no modal (the mode is not known)", async () => {
     const real = globalThis.fetch;
     globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"));
     try {
       render(<App />);
-      await waitFor(() => expect(screen.getByTestId("mode-modal").textContent).toContain(MODE_LINES.unknown));
-      expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
-      expect(MODE_LINES.unknown).toMatch(/mode is not known/);
+      await screen.findByRole("alert");
+      expect(screen.queryByTestId("mode-modal")).toBeNull();
       expect(screen.queryByTestId("banner")).toBeNull();
     } finally { globalThis.fetch = real; }
   });

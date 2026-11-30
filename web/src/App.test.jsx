@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import http from "node:http";
-import App, { BANNER } from "./App";
+import App, { MODE_LINES } from "./App";
 import { startLab } from "./testServer";
 
 let lab; let shelves = [];
@@ -31,13 +31,15 @@ const demo = (id, over = {}) => ({ id, name: `Name ${id}`, kind: "Demo", descrip
 const rowTitles = () => [...document.querySelectorAll(".map-row__title .tw")].map((b) => b.textContent.replace(/^\S\s*/, "").trim());
 
 describe("Mock", () => {
-  it("banner first, then the h1; the rows render with counts; Real is disabled with a how-to tooltip", async () => {
+  it("opens on the MOCK modal with the Mock line and no banner, the h1 leads the page; the rows render with counts; Real is disabled with a how-to tooltip", async () => {
     lab = await startLab();
     render(<App />);
     await screen.findByTestId("rows");
-    expect(screen.getByTestId("banner").textContent).toBe(BANNER.mock);
-    expect(document.querySelector("main").firstElementChild).toBe(screen.getByTestId("banner"));
-    expect(screen.getByTestId("banner").nextElementSibling.tagName).toBe("H1");
+    expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
+    expect(screen.getByTestId("mode-modal").textContent).toBe(`MOCK${MODE_LINES.mock}Got it`);
+    expect(screen.queryByTestId("banner")).toBeNull();
+    expect(document.querySelector(".banner")).toBeNull();
+    expect(document.querySelector("main").firstElementChild.tagName).toBe("H1");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Demo Map");
     expect(screen.getByTestId("mode").textContent).toBe("Mock");
     expect(screen.getByTestId("mode-select")).toHaveValue("mock");
@@ -159,6 +161,53 @@ describe("Mock", () => {
   });
 });
 
+describe("Real-or-mock modal", () => {
+  it("Got it closes it, a reload in the same session does not bring it back, and switching to Real shows the REAL modal", async () => {
+    const origin = await fakeShelf({ schema: "demo-shelf/1", generatedAt: "2026-11-10T09:00:00Z", demos: [demo("fx-personal-agent-demo-x", { name: "Fx Person", status: { state: "ready" } })] });
+    lab = await startLab({ env: { AI_DEMO2_URL: REAL_BASE, SHELF_URL: origin, MODE: "mock" } });
+    const { unmount } = render(<App />);
+    await screen.findByTestId("rows");
+    click(screen.getByTestId("mode-modal-ok"));
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
+    unmount();
+    render(<App />);
+    await screen.findByTestId("rows");
+    expect(screen.queryByTestId("mode-modal")).toBeNull();
+    fireEvent.change(screen.getByTestId("mode-select"), { target: { value: "real" } });
+    await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
+    expect(screen.getByTestId("mode-modal").textContent).toContain("REAL");
+    expect(screen.getByTestId("mode-modal").textContent).toContain(MODE_LINES.real);
+    expect(MODE_LINES.real).toMatch(/read live and read-only/);
+  });
+
+  it("a Real lab: no modal until /api/info answers, then REAL (no flash of a wrong claim)", async () => {
+    const origin = await fakeShelf({ schema: "demo-shelf/1", generatedAt: "2026-11-10T09:00:00Z", demos: [demo("fx-personal-agent-demo-x")] });
+    lab = await startLab({ env: { AI_DEMO2_URL: REAL_BASE, SHELF_URL: origin, MODE: "real" } });
+    const wired = globalThis.fetch;
+    let release; const held = new Promise((r) => { release = r; });
+    globalThis.fetch = (u, o) => (String(u).endsWith("/api/info") ? held.then(() => wired(u, o)) : wired(u, o));
+    try {
+      render(<App />);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(screen.queryByTestId("mode-modal")).toBeNull();
+      release();
+      await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
+      expect(screen.getByTestId("mode-modal").textContent).toContain(MODE_LINES.real);
+    } finally { globalThis.fetch = wired; }
+  });
+
+  it("when the server does not answer there is no modal (the mode is not known)", async () => {
+    const real = globalThis.fetch;
+    globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"));
+    try {
+      render(<App />);
+      await screen.findByRole("alert");
+      expect(screen.queryByTestId("mode-modal")).toBeNull();
+      expect(screen.queryByTestId("banner")).toBeNull();
+    } finally { globalThis.fetch = real; }
+  });
+});
+
 describe("Real", () => {
   it("the toggle switches both ways and reloads: Real shows the shelf's apps and the AI_DEMO2_URL page links, Mock the sample", async () => {
     const origin = await fakeShelf({ schema: "demo-shelf/1", generatedAt: "2026-11-10T09:00:00Z", demos: [demo("fx-personal-agent-demo-x", { name: "Fx Person", status: { state: "ready" } }), demo("fx-worker-demo-y", { name: "Fx Worker", kind: "Tool", status: { state: "down" } })] });
@@ -170,8 +219,8 @@ describe("Real", () => {
     fireEvent.change(screen.getByTestId("mode-select"), { target: { value: "real" } });
     await waitFor(() => expect(screen.getByTestId("mode").textContent).toBe("Real"));
     await screen.findByTestId("app-fx-worker-demo-y");
-    expect(screen.getByTestId("banner").textContent).toBe(BANNER.real);
-    expect(screen.getByTestId("banner")).toHaveAttribute("data-state", "live");
+    expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real");
+    expect(screen.getByTestId("mode-modal").textContent).toBe(`REAL${MODE_LINES.real}Got it`);
     
     expect(within(screen.getByTestId("app-fx-personal-agent-demo-x")).getByTestId("running").textContent).toMatch(/Running$/);
     expect(within(screen.getByTestId("app-fx-worker-demo-y")).getByTestId("running").textContent).toMatch(/Not running$/);
@@ -184,7 +233,7 @@ describe("Real", () => {
     fireEvent.change(screen.getByTestId("mode-select"), { target: { value: "mock" } });
     await screen.findByTestId("app-sample-personal-agent-demo");
     expect(screen.getByTestId("mode").textContent).toBe("Mock");
-    expect(screen.getByTestId("banner").textContent).toBe(BANNER.mock);
+    expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
     expect(screen.queryByTestId("app-fx-worker-demo-y")).toBeNull();
     expect(await lab.attempts()).toEqual([]);
   });
@@ -220,7 +269,7 @@ describe("Real", () => {
     expect(err.textContent).toMatch(/local demo shelf did not answer/);
     expect(err.textContent).toMatch(/Nothing is shown/);
     expect(screen.getByTestId("mode").textContent).toBe("Real");
-    expect(screen.getByTestId("banner").textContent).toBe(BANNER.real);
+    expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real");
     expect(screen.queryByTestId("rows")).toBeNull();
     expect(screen.queryAllByTestId(/^app-/)).toHaveLength(0);
     fireEvent.change(screen.getByTestId("mode-select"), { target: { value: "mock" } });

@@ -16,6 +16,8 @@ services:
       DEMO_MAP_BIND: 0.0.0.0
       MODE: ${MODE:-mock}
       LAB_ALLOWED_HOSTS: ${LAB_ALLOWED_HOSTS:-demo-map-lab.local.ping-devops.com}
+      # The header's Shelf link (GET /api/shelf), its own setting: the shelf Real reads stays host-run only. A container cannot read ~/Development/.env.
+      SHELF_LINK_URL: ${SHELF_LINK_URL:-https://local.ping-devops.com:8443/demo-shelf}
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

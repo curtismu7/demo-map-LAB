@@ -40,7 +40,9 @@ export function createApp({ health = createHealth(), env = process.env, useSetti
   const api = express.Router();
   api.use(express.json({ limit: '4kb' }));
   api.use('/health', health.router);
-  mountShelfRoute(api, { env, settingsOpts });
+  // The header's Shelf link has its own setting, SHELF_LINK_URL (SHELF_URL is the loopback shelf Real reads). The shared route reads
+  // SHELF_URL, so it gets an env where SHELF_URL is SHELF_LINK_URL; unset falls back to the family settings file, else null.
+  mountShelfRoute(api, { env: { ...env, SHELF_URL: env.SHELF_LINK_URL } });
   api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 
   api.get('/info', (_req, res) => {

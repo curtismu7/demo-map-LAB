@@ -222,9 +222,16 @@ test('netguard: zero outbound attempts across every Mock endpoint and the Real f
   } finally { guard.restore(); }
 });
 
-test('GET /api/shelf (the header link): the SHELF_URL origin, else null', async () => {
-  await withServer(async (url) => { assert.deepEqual(await getJson(url, '/api/shelf'), { shelfUrl: null }); });
-  await withServer(async (url) => { assert.deepEqual(await getJson(url, '/api/shelf'), { shelfUrl: 'https://launcher.example:8443' }); }, { env: { SHELF_URL: 'https://launcher.example:8443' } });
+// The header's Shelf link (owner, 2026-12-03) has its own setting, SHELF_LINK_URL: SHELF_URL stays the loopback shelf Real reads.
+test('GET /api/shelf (the header link) answers SHELF_LINK_URL, path kept, trailing slash trimmed; never SHELF_URL', async () => {
+  const env = { SHELF_LINK_URL: 'https://shelf.example:8443/demo-shelf/', SHELF_URL: 'http://127.0.0.1:4400' };
+  await withServer(async (url) => { assert.deepEqual(await getJson(url, '/api/shelf'), { shelfUrl: 'https://shelf.example:8443/demo-shelf' }); }, { env });
+});
+
+test('GET /api/shelf is null when SHELF_LINK_URL is unset, even with SHELF_URL set (HOME isolated: no ~/Development/.env answers)', async () => {
+  for (const env of [{ HOME: '/nonexistent-home' }, { HOME: '/nonexistent-home', SHELF_URL: 'http://127.0.0.1:4400' }]) {
+    await withServer(async (url) => { assert.deepEqual(await getJson(url, '/api/shelf'), { shelfUrl: null }, JSON.stringify(env)); }, { env });
+  }
 });
 
 test('Host check: a non-loopback Host is refused with JSON; loopback names work', async () => {

@@ -1,11 +1,32 @@
-// shelf-link service (family standard): GET /api/shelf returns { shelfUrl } for the header "Shelf" button. Here the URL comes from
-// this app's own settings (SHELF_URL in .env or the environment), never a shared file. Unset or invalid means null and the
-// web component renders nothing. Distinct from the Real data fetch, which is server-side and loopback only.
-import { shelfLinkUrl } from './config.js';
+// shelf-link service: server side. Every -LAB app mounts GET /api/shelf, which returns
+// the shelf (launcher) URL saved by scripts/bootstrap.sh in the one shared settings file
+// (~/Development/.env, or STANDALONE_ENV, key SHELF_URL). No hardcoded host here (hygiene:
+// repo text carries only .invalid/.example names): unconfigured means shelfUrl null and
+// the web component renders nothing.
+import fs from 'node:fs';
 
-export function mountShelfRoute(router, { env = process.env, settingsOpts } = {}) {
+function readShelfUrl(env = process.env) {
+  if (env.SHELF_URL) return String(env.SHELF_URL).trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
+  const candidates = [];
+  if (env.STANDALONE_ENV) candidates.push(env.STANDALONE_ENV);
+  candidates.push(`${env.HOME || ''}/Development/.env`);
+  for (const f of candidates) {
+    try {
+      const text = fs.readFileSync(f, 'utf8');
+      const m = text.split('\n').map((l) => l.match(/^SHELF_URL=(.*)$/)).find(Boolean);
+      if (m) return m[1].trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
+    } catch { /* next candidate */ }
+  }
+  return null;
+}
+
+export function shelfInfo(env = process.env) {
+  return { shelfUrl: readShelfUrl(env) };
+}
+
+export function mountShelfRoute(router, { env = process.env } = {}) {
   router.get('/shelf', (_req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json({ shelfUrl: shelfLinkUrl(env, settingsOpts) });
+    res.json(shelfInfo(env));
   });
 }

@@ -2,9 +2,9 @@ import React from "react";
 import { getMap, getJson, postReset, setMode } from "./api";
 import { applyTheme, savedTheme } from "./theme";
 import { filterRows } from "./lib/filter.js";
-import ShelfLink from "./components/ShelfLink.jsx";
 import VerifyMark from "./components/VerifyMark.jsx";
-import TopMenu from "./top-menu/TopMenu";
+import ShellBar from "./top-menu/ShellBar.jsx";
+import { applyFontSize } from "./top-menu/TopMenu.jsx";
 import HelpDialog from "./help-dialog/HelpDialog.jsx";
 import ModeModal from "./mode-modal/ModeModal.jsx";
 import { HELP_SECTIONS } from "./helpContent";
@@ -25,12 +25,14 @@ export default function App() {
   const [epoch, setEpoch] = React.useState(0);       // bumped on every mode switch: the data reloads
   const [switchError, setSwitchError] = React.useState("");
   const [theme, setTheme] = React.useState(savedTheme);
+  const [fontSize, setFontSize] = React.useState("M");
   const [query, setQuery] = React.useState("");
   const [closed, setClosed] = React.useState({});    // row id -> true when collapsed, false when opened; unset = the default (isRowOpen)
   const [showTalk, setShowTalk] = React.useState(false);
   const [helpOpen, setHelpOpen] = React.useState(false);
 
   React.useEffect(() => { applyTheme(theme); }, [theme]);
+  React.useEffect(() => { applyFontSize(fontSize); }, [fontSize]);
   React.useEffect(() => {
     let alive = true;
     setMap(undefined); setMapError(null);
@@ -63,25 +65,20 @@ export default function App() {
   return (
     <div className="app">
       <a className="skip-link" href="#main" data-testid="skip-link" onClick={(e) => { e.preventDefault(); document.getElementById("main")?.focus(); }}>Skip to content</a>
-      <header className="shell-bar">
-        <span className="shell-brand"><span className="shell-logo" aria-hidden="true">DM</span> Demo Map <span className="shell-badge" data-testid="mode">{info ? (real ? "Real" : "Mock") : "..."}</span></span>
-        <span className="shell-spacer" />
-        <span className="shell-right">
-          <TopMenu
-            mode={{ value: real ? "real" : "mock", onChange: switchTo, realAvailable: info ? !!info.realAvailable : null, realHint: realHint }}
-            theme={{ value: theme, onChange: setTheme }}
-            talkTrack={{ active: showTalk, onToggle: () => setShowTalk((v) => !v) }}
-            help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
-            version={info?.version || null}
-            onReset={resetLab}
-          >
-            <ShelfLink />
-            <VerifyMark id="demo-map-lab" />
-          </TopMenu>
-        </span>
-      </header>
+      <ShellBar
+        brand={{ mark: "DM", name: "Demo Map" }}
+        mode={{ value: real ? "real" : "mock", onChange: switchTo, realAvailable: info ? !!info.realAvailable : null, realHint: realHint }}
+        theme={{ value: theme, onChange: setTheme }}
+        fontSize={{ value: fontSize, onChange: setFontSize }}
+        talkTrack={{ active: showTalk, onToggle: () => setShowTalk((v) => !v) }}
+        help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
+        version={info?.version || null}
+        shelf
+        onReset={resetLab}
+      />
       <main className="page" id="main" tabIndex={-1}>
         <h1 className="page-title">Demo Map</h1>
+        <VerifyMark id="demo-map-lab" />
         <p className="lede">The demo family on one page: for the Personal Agent demo, the Digital Worker agent and each Ping product, the standalone apps that belong there and the AI-DEMO2 pages to open next to them.</p>
         {realHint && <p className="muted" id="real-hint" data-testid="real-hint">{realHint}</p>}
         {switchError && <p className="field-error" role="alert" data-testid="switch-error">{switchError}</p>}

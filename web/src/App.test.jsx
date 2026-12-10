@@ -6,7 +6,7 @@ import { startLab } from "./testServer";
 
 let lab; let shelves = [];
 afterEach(async () => {
-  cleanup(); await lab?.close(); lab = null; window.location.hash = ""; document.documentElement.removeAttribute("data-theme");
+  cleanup(); await lab?.close(); lab = null; window.location.hash = ""; document.documentElement.removeAttribute("data-theme"); document.documentElement.style.removeProperty("--fs");
   for (const s of shelves) { s.closeAllConnections(); await new Promise((r) => s.close(r)); }
   shelves = [];
 });
@@ -41,10 +41,10 @@ describe("Mock", () => {
     expect(document.querySelector(".banner")).toBeNull();
     expect(document.querySelector("main").firstElementChild.tagName).toBe("H1");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Demo Map");
-    expect(screen.getByTestId("mode").textContent).toBe("Mock");
-    expect(screen.getByTestId("mode-select")).toHaveValue("mock");
-    expect(screen.getByTestId("mode-select").querySelector('option[value="real"]')).toBeDisabled();
-    expect(screen.getByTestId("mode-select").querySelector('option[value="real"]').title).toMatch(/SHELF_URL/);
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("mode-real").title).toMatch(/SHELF_URL/);
     expect(screen.getByTestId("real-hint").textContent).toMatch(/SHELF_URL is not set/);
     const titles = rowTitles();
     expect(titles).toHaveLength(9);
@@ -147,10 +147,30 @@ describe("Mock", () => {
     lab = await startLab();
     render(<App />);
     await screen.findByTestId("rows");
-    fireEvent.change(screen.getByTestId("theme-select"), { target: { value: "dark" } });
+    fireEvent.click(screen.getByTestId("view-menu"));
+    fireEvent.click(screen.getByTestId("view-theme-dark"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    fireEvent.change(screen.getByTestId("theme-select"), { target: { value: "light" } });
+    fireEvent.click(screen.getByTestId("view-theme-light"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+  });
+
+  it("uses a complete ShellBar, working text-size controls, and no verification mark in the menu", async () => {
+    lab = await startLab();
+    render(<App />);
+    await screen.findByTestId("rows");
+    expect(screen.getByTestId("shell-bar")).toHaveClass("shell-bar--std");
+    expect(screen.getByTestId("shell-bar").querySelector(".shell-bar__in")).not.toBeNull();
+    expect(screen.getByTestId("top-menu").querySelector(".verify")).toBeNull();
+    const measured = {};
+    for (const size of ["S", "M", "L"]) {
+      const view = screen.getByTestId("view-menu");
+      if (view.getAttribute("aria-expanded") !== "true") fireEvent.click(view);
+      const font = screen.getByTestId(`view-font-${size}`);
+      fireEvent.click(font);
+      expect(font).toHaveAttribute("aria-pressed", "true");
+      measured[size] = getComputedStyle(document.documentElement).getPropertyValue("--fs");
+    }
+    expect(measured).toEqual({ S: "14px", M: "16px", L: "18px" });
   });
 
   it("no outbound network attempt was made by the server", async () => {
@@ -173,7 +193,7 @@ describe("Real-or-mock modal", () => {
     render(<App />);
     await screen.findByTestId("rows");
     expect(screen.queryByTestId("mode-modal")).toBeNull();
-    fireEvent.change(screen.getByTestId("mode-select"), { target: { value: "real" } });
+    fireEvent.click(screen.getByTestId("mode-real"));
     await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
     expect(screen.getByTestId("mode-modal").textContent).toContain("REAL");
     expect(screen.getByTestId("mode-modal").textContent).toContain(MODE_LINES.real);
@@ -214,10 +234,10 @@ describe("Real", () => {
     lab = await startLab({ env: { AI_DEMO2_URL: REAL_BASE, SHELF_URL: origin, MODE: "mock" } });
     render(<App />);
     await screen.findByTestId("rows");
-    expect(screen.getByTestId("mode").textContent).toBe("Mock");
-    expect(screen.getByTestId("mode-select").querySelector('option[value="real"]')).toBeEnabled();
-    fireEvent.change(screen.getByTestId("mode-select"), { target: { value: "real" } });
-    await waitFor(() => expect(screen.getByTestId("mode").textContent).toBe("Real"));
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("mode-real")).not.toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByTestId("mode-real"));
+    await waitFor(() => expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-pressed", "true"));
     await screen.findByTestId("app-fx-worker-demo-y");
     expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real");
     expect(screen.getByTestId("mode-modal").textContent).toBe(`REAL${MODE_LINES.real}Got it`);
@@ -230,9 +250,9 @@ describe("Real", () => {
     expect(rowTitles()).toEqual(["Personal Agent demo", "Digital Worker agent", "PingOne", "PingFederate", "PingGateway", "PingOne Privilege", "PingOne Authorize", "PingOne Protect"]);
     expect(screen.getByTestId("empty-pingone").textContent).toMatch(/No standalone app/);
     expect(screen.getByTestId("count-personal-agent").textContent).toBe("1 app");
-    fireEvent.change(screen.getByTestId("mode-select"), { target: { value: "mock" } });
+    fireEvent.click(screen.getByTestId("mode-mock"));
     await screen.findByTestId("app-sample-personal-agent-demo");
-    expect(screen.getByTestId("mode").textContent).toBe("Mock");
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "mock");
     expect(screen.queryByTestId("app-fx-worker-demo-y")).toBeNull();
     expect(await lab.attempts()).toEqual([]);
@@ -268,14 +288,14 @@ describe("Real", () => {
     const err = await screen.findByTestId("map-error");
     expect(err.textContent).toMatch(/local demo shelf did not answer/);
     expect(err.textContent).toMatch(/Nothing is shown/);
-    expect(screen.getByTestId("mode").textContent).toBe("Real");
+    expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real");
     expect(screen.queryByTestId("rows")).toBeNull();
     expect(screen.queryAllByTestId(/^app-/)).toHaveLength(0);
-    fireEvent.change(screen.getByTestId("mode-select"), { target: { value: "mock" } });
+    fireEvent.click(screen.getByTestId("mode-mock"));
     await screen.findByTestId("rows");
     expect(screen.queryByTestId("map-error")).toBeNull();
-    expect(screen.getByTestId("mode").textContent).toBe("Mock");
+    expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("a shelf answer that is not the expected format shows a fixed message, not the fetched text", async () => {

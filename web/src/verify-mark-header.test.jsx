@@ -5,7 +5,7 @@ import path from "node:path";
 import App from "./App";
 import { startLab } from "./testServer";
 
-// The header shows this lab's own Verified / In progress mark, read from the same /api/shelf call the Shelf link makes (through the lab-proxy that
+// The page shows this lab's own Verified / In progress mark below the menu, read through the same /api/shelf proxy that supplies its Shelf link (through the lab-proxy that
 // call reaches the shelf, whose payload lists every demo with its mark). The lab's own /api/shelf has only { shelfUrl }, so there is no mark then.
 let lab;
 afterEach(async () => { cleanup(); await lab?.close(); lab = null; window.location.hash = ""; });
@@ -19,8 +19,8 @@ function withShelf(payload) {
 }
 const header = async () => { await screen.findByTestId("rows"); return within(screen.getByRole("banner")); };
 
-describe("verification mark in the header", () => {
-  it("shows this lab's own mark beside the Shelf link, and no other lab's", async () => {
+describe("verification mark below the standard menu", () => {
+  it("shows this lab's own mark below the Shelf link, and no other lab's", async () => {
     lab = await startLab();
     const restore = withShelf({ shelfUrl: "http://shelf.example", demos: [
       { id: "other-lab", verification: mark("in-progress", "In progress") },
@@ -29,11 +29,14 @@ describe("verification mark in the header", () => {
     try {
       render(<App />);
       const bar = await header();
-      expect(await bar.findByText("Verified")).toBeInTheDocument();
+      const mark = within(document.querySelector("main .verify"));
+      expect(await mark.findByText("Verified")).toBeInTheDocument();
       expect(bar.getByRole("link", { name: "Shelf" })).toBeInTheDocument();
-      expect(bar.queryByText("In progress")).toBeNull();
+      expect(bar.queryByText("Verified")).toBeNull();
+      expect(document.querySelector("main .verify")).not.toBeNull();
+      expect(mark.queryByText("In progress")).toBeNull();
       expect(document.querySelectorAll(".verify")).toHaveLength(1);
-      expect(bar.getByText("Verified").closest(".verify")).toHaveAttribute("title", expect.stringContaining("Every row checked on the mock"));
+      expect(mark.getByText("Verified").closest(".verify")).toHaveAttribute("title", expect.stringContaining("Every row checked on the mock"));
     } finally { restore(); }
   });
 

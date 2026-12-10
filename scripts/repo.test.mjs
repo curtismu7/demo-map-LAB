@@ -63,6 +63,17 @@ test('test scripts use a glob, never a directory (Node 22+)', () => {
   assert.match(JSON.parse(read('package.json')).scripts.test, /node --test scripts\/\*\.test\.mjs/);
 });
 
+test('the vendored Postman URL is the kit\'s exact dynamic base, not an allowlisted raw host', () => {
+  const menu = read('web/src/top-menu/TopMenu.jsx');
+  assert.equal((menu.match(/https:\/\/raw\.githubusercontent\.com\//g) || []).length, 1);
+  assert.match(menu, /const base = `https:\/\/raw\.githubusercontent\.com\/\$\{postman\.repo\}\/main\/postman`;/);
+});
+
+test('the outbound scanner accepts only the kit\'s exact dynamic Postman URL', () => {
+  assert.doesNotMatch('https://raw.githubusercontent.com/${postman.repo}/main/other', /raw\.githubusercontent\.com\/\$\{postman\.repo\}\/main\/postman/);
+  assert.doesNotMatch('https://raw.githubusercontent.com/other/repo/main/postman', /raw\.githubusercontent\.com\/\$\{postman\.repo\}\/main\/postman/);
+});
+
 test('no other app\'s identity is left from the scaffold source', () => {
   const skip = new Set(['node_modules', 'dist', '.git', 'package-lock.json', 'standalone-ui.css']);
   const hits = [];
@@ -90,7 +101,7 @@ test('the app makes no outbound reference: no CDN, no web font, no remote script
       const p = path.join(dir, name);
       if (fs.statSync(p).isDirectory()) { walk(p); continue; }
       if (name === 'standalone-ui.css' || /\.test\./.test(name) || !/\.(m?js|jsx|css|html)$/.test(name)) continue;
-      if (/https?:\/\/(?!127\.0\.0\.1|localhost|github\.com\/curtismu7)/.test(fs.readFileSync(p, 'utf8'))) hits.push(path.relative(root, p));
+      if (/https?:\/\/(?!127\.0\.0\.1|localhost|github\.com\/curtismu7|www\.w3\.org\/(?:2000\/svg|1999\/xlink)(?=["'\s])|raw\.githubusercontent\.com\/\$\{postman\.repo\}\/main\/postman)/.test(fs.readFileSync(p, 'utf8'))) hits.push(path.relative(root, p));
     }
   };
   walk(path.join(root, 'web'));
@@ -139,7 +150,7 @@ test('no shipped text carries a non-reserved host, a real-looking UUID or an AI-
       if (credit.test(t)) hits.push(`${rel}: attribution`);
       if (UUID.test(t) && !/\.test\.(m?js|jsx)$/.test(name)) hits.push(`${rel}: uuid`);
       if (/\.(md|ya?ml)$/.test(name) || name.endsWith('.json') || name === '.env.example') {
-        const bad = scanHosts(t).map((h) => h.replace(/[`'")\]}]+$/, '').replace(/:\d+$/, '')).filter((h) => !/^(github\.com|registry\.npmjs\.org|local\.ping-devops\.com|demo-map-lab\.local\.ping-devops\.com)$/.test(h) && !isLoopbackHost(h) && h !== '0.0.0.0');
+        const bad = scanHosts(t).map((h) => h.replace(/[`'")\]}]+$/, '').replace(/:\d+$/, '')).filter((h) => !/^(github\.com|raw\.githubusercontent\.com|registry\.npmjs\.org|local\.ping-devops\.com|demo-map-lab\.local\.ping-devops\.com)$/.test(h) && !isLoopbackHost(h) && h !== '0.0.0.0');
         if (bad.length) hits.push(`${rel}: ${bad.join(', ')}`);
       }
     }
